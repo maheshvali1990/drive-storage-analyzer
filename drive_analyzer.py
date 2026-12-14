@@ -42,19 +42,21 @@ def category_for(extension):
 
 
 def app_name_for(path, roots):
-    normalized = os.path.normcase(os.path.abspath(path))
+    normalized = os.path.abspath(path)
+    norm_normalized = os.path.normcase(normalized)
     for root in roots:
+        root = os.path.abspath(root)
         norm_root = os.path.normcase(root)
-        if normalized == norm_root or not normalized.startswith(norm_root + os.sep):
+        if norm_normalized == norm_root or not norm_normalized.startswith(norm_root + os.sep):
             continue
-        relative = os.path.relpath(normalized, norm_root)
+        relative = os.path.relpath(normalized, root)
         first = relative.split(os.sep)[0]
         if first:
             return first
     return "Unknown"
 
 
-def scan_roots(roots):
+def scan_roots(roots, excluded_paths=None):
     top_files = []
     folder_totals = defaultdict(int)
     category_totals = defaultdict(int)
@@ -63,34 +65,82 @@ def scan_roots(roots):
     file_count = 0
     dir_count = 0
     total_bytes = 0
+    seen_files = set()
+    seen_dirs = set()
+
+    excluded = {
+        os.path.normcase(os.path.abspath(path))
+        for path in (excluded_paths or [])
+    }
+
+    def is_excluded(path):
+        normalized = os.path.normcase(os.path.abspath(path))
+        return any(
+            normalized == excluded_path or normalized.startswith(excluded_path + os.sep)
+            for excluded_path in excluded
+        )
 
     program_roots = set()
     for root in roots:
         normalized = os.path.abspath(root)
-        drive, tail = os.path.splitdrive(normalized)
+        root_name = os.path.basename(normalized).lower()
+        if root_name in {"program files", "program files (x86)", "windowsapps"}:
+            program_roots.add(os.path.normcase(normalized))
         candidates = [
             os.path.join(normalized, "Program Files"),
             os.path.join(normalized, "Program Files (x86)"),
             os.path.join(normalized, "WindowsApps"),
         ]
-        program_roots.update(candidate for candidate in candidates if os.path.isdir(candidate))
+        program_roots.update(
+            os.path.normcase(candidate)
+            for candidate in candidates
+            if os.path.isdir(candidate)
+        )
+
+    def add_file(path, size, stop):
+        nonlocal file_count, total_bytes
+        normalized = os.path.normcase(os.path.abspath(path))
+        if normalized in seen_files or is_excluded(path):
+            return
+        seen_files.add(normalized)
+        file_count += 1
+        total_bytes += size
+        category = category_for(os.path.splitext(path)[1])
+        item = {"path": path, "size": size, "category": category}
+
+        if len(top_files) < TOP_COUNT:
+            heapq.heappush(top_files, (size, path, item))
+        elif size > top_files[0][0]:
+            heapq.heapreplace(top_files, (size, path, item))
+
+        category_totals[category] += size
+
+        current = os.path.dirname(path)
+        stop = os.path.abspath(stop)
+        while True:
+            folder_totals[current] += size
+            if os.path.normcase(current) == os.path.normcase(stop):
+                break
+            parent = os.path.dirname(current)
+            if parent == current:
+                break
+            current = parent
+
+        app_name = app_name_for(path, program_roots)
+        if app_name != "Unknown":
+            app_totals[app_name] += size
 
     for root in roots:
         root = os.path.abspath(root)
         if not os.path.exists(root):
             errors.append({"path": root, "error": "Path does not exist"})
             continue
+        if is_excluded(root):
+            continue
         if os.path.isfile(root):
             try:
                 size = os.path.getsize(root)
-                file_count += 1
-                total_bytes += size
-                item = {"path": root, "size": size, "category": category_for(os.path.splitext(root)[1])}
-                if len(top_files) < TOP_COUNT:
-                    heapq.heappush(top_files, (size, root, item))
-                elif size > top_files[0][0]:
-                    heapq.heapreplace(top_files, (size, root, item))
-                category_totals[item["category"]] += size
+                add_file(root, size, os.path.dirname(root))
             except OSError as exc:
                 errors.append({"path": root, "error": str(exc)})
             continue
@@ -98,6 +148,10 @@ def scan_roots(roots):
         stack = [root]
         while stack:
             directory = stack.pop()
+            normalized_directory = os.path.normcase(os.path.abspath(directory))
+            if normalized_directory in seen_dirs or is_excluded(directory):
+                continue
+            seen_dirs.add(normalized_directory)
             dir_count += 1
             try:
                 entries = list(os.scandir(directory))
@@ -116,33 +170,7 @@ def scan_roots(roots):
                         continue
 
                     size = entry.stat(follow_symlinks=False).st_size
-                    file_count += 1
-                    total_bytes += size
-                    extension = os.path.splitext(entry.name)[1]
-                    category = category_for(extension)
-                    item = {"path": entry.path, "size": size, "category": category}
-
-                    if len(top_files) < TOP_COUNT:
-                        heapq.heappush(top_files, (size, entry.path, item))
-                    elif size > top_files[0][0]:
-                        heapq.heapreplace(top_files, (size, entry.path, item))
-
-                    category_totals[category] += size
-
-                    current = os.path.dirname(entry.path)
-                    stop = os.path.abspath(root)
-                    while True:
-                        folder_totals[current] += size
-                        if os.path.normcase(current) == os.path.normcase(stop):
-                            break
-                        parent = os.path.dirname(current)
-                        if parent == current:
-                            break
-                        current = parent
-
-                    app_name = app_name_for(entry.path, program_roots)
-                    if app_name != "Unknown":
-                        app_totals[app_name] += size
+                    add_file(entry.path, size, root)
                 except OSError as exc:
                     errors.append({"path": entry.path, "error": str(exc)})
 
@@ -340,7 +368,7 @@ def run_gui(default_output):
                 selected_roots = list(roots)
                 output = os.path.abspath(output_var.get())
                 os.makedirs(output, exist_ok=True)
-                data = scan_roots(selected_roots)
+                data = scan_roots(selected_roots, excluded_paths=[output])
                 json_path = os.path.join(output, "analysis.json")
                 csv_path = os.path.join(output, "largest-files.csv")
                 html_path = os.path.join(output, "report.html")
@@ -388,7 +416,7 @@ def main():
     roots = [os.path.abspath(path) for path in args.paths]
     os.makedirs(args.output, exist_ok=True)
     print(f"Scanning {', '.join(roots)}...")
-    data = scan_roots(roots)
+    data = scan_roots(roots, excluded_paths=[os.path.abspath(args.output)])
 
     json_path = os.path.join(args.output, "analysis.json")
     csv_path = os.path.join(args.output, "largest-files.csv")
