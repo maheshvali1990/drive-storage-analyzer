@@ -240,30 +240,31 @@ def write_html(data, output):
     title = "Drive Storage Analysis"
     content = f"""
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>
-body{{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f5f7fb;color:#172033}}
-main{{max-width:1200px;margin:auto;padding:24px}}h1{{margin-bottom:4px}}h2{{margin-top:32px}}
-.meta{{color:#61708a}}.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}}
-.card{{background:white;border:1px solid #e1e6ef;border-radius:10px;padding:16px}}.card strong{{display:block;font-size:24px}}
-.row{{display:grid;grid-template-columns:minmax(180px,35%) 1fr 100px;align-items:center;gap:10px;margin:7px 0}}
-.label{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}.track{{background:#e8edf5;height:12px;border-radius:6px}}
-.bar{{height:12px;background:#2f71d4;border-radius:6px}}.size{{text-align:right;font-variant-numeric:tabular-nums}}
-.note{{background:#fff7df;border-left:4px solid #e0a400;padding:12px;border-radius:4px}}
-@media(max-width:700px){{.row{{grid-template-columns:minmax(120px,45%) 1fr 75px}}}}
+:root{{color-scheme:light;--navy:#0f172a;--blue:#0369a1;--ink:#020617;--muted:#475569;--line:#e2e8f0;--surface:#fff;--ground:#f8fafc}}
+*{{box-sizing:border-box}}body{{font-family:"Segoe UI",Inter,Arial,sans-serif;margin:0;background:var(--ground);color:var(--ink)}}main{{max-width:1184px;margin:auto;padding:32px 24px 48px}}
+header{{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:24px}}h1{{font-size:32px;line-height:1.15;margin:0 0 8px}}h2{{font-size:20px;margin:32px 0 12px}}.meta{{color:var(--muted);font-size:14px}}
+.safe{{display:inline-flex;align-items:center;border:1px solid #bae6fd;border-radius:999px;background:#f0f9ff;color:#075985;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}}
+.cards{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 28px}}.card{{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}}.card span{{display:block;color:var(--muted);font-size:13px;font-weight:600}}.card strong{{display:block;font-size:25px;line-height:1.2;margin-top:8px;font-variant-numeric:tabular-nums}}
+.note{{background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid var(--blue);padding:12px 14px;border-radius:8px;color:#075985}}
+.panel{{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}}
+.row{{display:grid;grid-template-columns:minmax(180px,35%) 1fr 104px;align-items:center;gap:12px;padding:7px 0}}.label{{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}}.track{{background:#edf2f7;height:8px;border-radius:999px;overflow:hidden}}.bar{{height:8px;background:var(--blue);border-radius:999px}}.size{{text-align:right;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}}
+@media(max-width:700px){{main{{padding:20px 16px 36px}}header{{align-items:flex-start;flex-direction:column}}h1{{font-size:26px}}.cards{{grid-template-columns:repeat(2,minmax(0,1fr))}}.row{{grid-template-columns:minmax(112px,42%) 1fr 72px;gap:8px}}.size{{font-size:12px}}}}
+@media(max-width:390px){{.cards{{grid-template-columns:1fr}}}}
 </style></head><body><main>
-<h1>{title}</h1><p class="meta">Generated {html.escape(scan["started_at"])} | Read-only scan</p>
+<header><div><h1>{title}</h1><p class="meta">Generated {html.escape(scan["started_at"])} | Read-only scan</p></div><span class="safe">No files changed</span></header>
 <div class="note">This report does not delete or move files. Review it before taking any cleanup action.</div>
 <div class="cards">
-<div class="card">Files scanned<strong>{scan["file_count"]:,}</strong></div>
-<div class="card">Directories scanned<strong>{scan["directory_count"]:,}</strong></div>
-<div class="card">File bytes found<strong>{format_bytes(scan["total_file_bytes"])}</strong></div>
-<div class="card">Access errors<strong>{scan["error_count"]:,}</strong></div>
+<div class="card"><span>Files scanned</span><strong>{scan["file_count"]:,}</strong></div>
+<div class="card"><span>Directories scanned</span><strong>{scan["directory_count"]:,}</strong></div>
+<div class="card"><span>File bytes found</span><strong>{format_bytes(scan["total_file_bytes"])}</strong></div>
+<div class="card"><span>Access errors</span><strong>{scan["error_count"]:,}</strong></div>
 </div>
-<h2>Largest files</h2>{bar_list(data["top_files"], "path", "size")}
-<h2>Largest folders</h2>{bar_list(data["top_folders"], "path", "size")}
-<h2>Largest app folders</h2>{bar_list(data["top_apps"], "name", "size")}
-<h2>Storage by category</h2>{bar_list(data["categories"], "name", "size")}
+<h2>Largest files</h2><div class="panel">{bar_list(data["top_files"], "path", "size")}</div>
+<h2>Largest folders</h2><div class="panel">{bar_list(data["top_folders"], "path", "size")}</div>
+<h2>Largest app folders</h2><div class="panel">{bar_list(data["top_apps"], "name", "size")}</div>
+<h2>Storage by category</h2><div class="panel">{bar_list(data["categories"], "name", "size")}</div>
 </main></body></html>
 """
     with open(output, "w", encoding="utf-8") as handle:
@@ -273,20 +274,55 @@ main{{max-width:1200px;margin:auto;padding:24px}}h1{{margin-bottom:4px}}h2{{marg
 def run_gui(default_output):
     window = tk.Tk()
     window.title("Drive Storage Analyzer")
-    window.geometry("760x520")
-    window.minsize(620, 420)
+    window.geometry("820x620")
+    window.minsize(700, 520)
+    window.configure(background="#f8fafc")
+
+    style = ttk.Style(window)
+    try:
+        style.theme_use("vista")
+    except tk.TclError:
+        pass
+    style.configure("TFrame", background="#f8fafc")
+    style.configure("Card.TFrame", background="#ffffff", borderwidth=1, relief="solid")
+    style.configure("TLabel", background="#f8fafc", foreground="#020617", font=("Segoe UI", 10))
+    style.configure("Title.TLabel", background="#f8fafc", foreground="#0f172a", font=("Segoe UI", 20, "bold"))
+    style.configure("Section.TLabel", background="#ffffff", foreground="#475569", font=("Segoe UI", 9, "bold"))
+    style.configure("Status.TLabel", background="#ffffff", foreground="#334155", font=("Consolas", 9))
+    style.configure("TButton", font=("Segoe UI", 10), padding=(12, 8))
+    style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(16, 10))
+    style.configure("TEntry", padding=(8, 7))
+    style.configure("Horizontal.TProgressbar", troughcolor="#e8ecf1", background="#0369a1")
 
     roots = []
     report_path = {"value": None}
 
-    frame = ttk.Frame(window, padding=16)
+    frame = ttk.Frame(window, padding=24)
     frame.pack(fill="both", expand=True)
 
-    ttk.Label(frame, text="Paths to scan", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+    ttk.Label(frame, text="Drive Storage Analyzer", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(
+        frame,
+        text="Find large files, folders, apps, and storage categories.",
+        foreground="#475569",
+    ).pack(anchor="w", pady=(2, 18))
+
+    ttk.Label(frame, text="PATHS TO SCAN", style="Section.TLabel").pack(anchor="w")
 
     list_frame = ttk.Frame(frame)
     list_frame.pack(fill="x", pady=(6, 10))
-    root_list = tk.Listbox(list_frame, height=5)
+    root_list = tk.Listbox(
+        list_frame,
+        height=5,
+        activestyle="dotbox",
+        borderwidth=1,
+        highlightthickness=1,
+        highlightbackground="#cbd5e1",
+        highlightcolor="#0369a1",
+        selectbackground="#dbeafe",
+        selectforeground="#0f172a",
+        font=("Segoe UI", 10),
+    )
     root_list.pack(side="left", fill="x", expand=True)
     scrollbar = ttk.Scrollbar(list_frame, orient="vertical", command=root_list.yview)
     scrollbar.pack(side="right", fill="y")
@@ -312,8 +348,10 @@ def run_gui(default_output):
         root_list.delete(index)
         roots.pop(index)
 
-    ttk.Button(controls, text="Add Folder or Drive", command=add_path).pack(side="left")
-    ttk.Button(controls, text="Remove", command=remove_path).pack(side="left", padx=(8, 0))
+    add_button = ttk.Button(controls, text="Add Folder or Drive", command=add_path)
+    add_button.pack(side="left")
+    remove_button = ttk.Button(controls, text="Remove", command=remove_path)
+    remove_button.pack(side="left", padx=(8, 0))
 
     ttk.Label(frame, text="Output folder", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(14, 6))
     output_var = tk.StringVar(value=os.path.abspath(default_output))
@@ -327,11 +365,31 @@ def run_gui(default_output):
         if path:
             output_var.set(os.path.abspath(path))
 
-    ttk.Button(output_row, text="Browse", command=choose_output).pack(side="left", padx=(8, 0))
+    browse_button = ttk.Button(output_row, text="Browse", command=choose_output)
+    browse_button.pack(side="left", padx=(8, 0))
 
-    status = tk.Text(frame, height=10, wrap="word")
-    status.pack(fill="both", expand=True, pady=(14, 10))
-    status.insert("1.0", "No files are deleted or moved.\nSelect a folder or drive, then start the scan.")
+    progress = ttk.Progressbar(frame, mode="indeterminate", style="Horizontal.TProgressbar")
+    progress.pack(fill="x", pady=(14, 8))
+    progress.pack_forget()
+
+    status_frame = ttk.Frame(frame, padding=12)
+    status_frame.configure(relief="solid", borderwidth=1)
+    status_frame.pack(fill="both", expand=True, pady=(6, 10))
+    ttk.Label(status_frame, text="STATUS", style="Section.TLabel").pack(anchor="w")
+    status = tk.Text(
+        status_frame,
+        height=7,
+        wrap="word",
+        borderwidth=0,
+        highlightthickness=0,
+        background="#ffffff",
+        foreground="#334155",
+        font=("Consolas", 9),
+        padx=0,
+        pady=8,
+    )
+    status.pack(fill="both", expand=True)
+    status.insert("1.0", "Ready\nNo files are deleted or moved.\nSelect a folder or drive, then start the scan.")
     status.configure(state="disabled")
 
     action_row = ttk.Frame(frame)
@@ -358,10 +416,16 @@ def run_gui(default_output):
 
         scan_button.configure(state="disabled")
         open_button.configure(state="disabled")
+        add_button.configure(state="disabled")
+        remove_button.configure(state="disabled")
+        browse_button.configure(state="disabled")
+        output_entry.configure(state="disabled")
+        progress.pack(fill="x", pady=(14, 8), before=status_frame)
+        progress.start(12)
         status.configure(state="normal")
         status.delete("1.0", "end")
         status.configure(state="disabled")
-        set_status("Scanning...\n")
+        set_status("Scanning...\nKeep this window open while the selected paths are analyzed.\n")
 
         def worker():
             try:
@@ -378,6 +442,8 @@ def run_gui(default_output):
                 report_path["value"] = html_path
 
                 def finish():
+                    progress.stop()
+                    progress.pack_forget()
                     set_status(
                         f"Scanned {data['scan']['file_count']:,} files in "
                         f"{data['scan']['directory_count']:,} directories.\n"
@@ -387,17 +453,27 @@ def run_gui(default_output):
                     )
                     scan_button.configure(state="normal")
                     open_button.configure(state="normal")
+                    add_button.configure(state="normal")
+                    remove_button.configure(state="normal")
+                    browse_button.configure(state="normal")
+                    output_entry.configure(state="normal")
 
                 window.after(0, finish)
             except Exception as exc:
                 def failed():
+                    progress.stop()
+                    progress.pack_forget()
                     set_status(f"Scan failed: {exc}\n")
                     scan_button.configure(state="normal")
+                    add_button.configure(state="normal")
+                    remove_button.configure(state="normal")
+                    browse_button.configure(state="normal")
+                    output_entry.configure(state="normal")
                 window.after(0, failed)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    scan_button = ttk.Button(action_row, text="Start Read-Only Scan", command=scan)
+    scan_button = ttk.Button(action_row, text="Start Read-Only Scan", command=scan, style="Primary.TButton")
     scan_button.pack(side="left")
 
     window.mainloop()
